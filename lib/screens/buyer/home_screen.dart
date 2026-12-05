@@ -111,7 +111,7 @@ class HomeScreen extends StatelessWidget {
                   crossAxisCount: 4,
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 10,
-                  childAspectRatio: 0.78,
+                  childAspectRatio: 0.74,
                 ),
                 itemCount: cats.length,
                 itemBuilder: (_, i) => CategoryTile(cats[i]),
@@ -197,14 +197,14 @@ class CategoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GestureDetector(
         onTap: () => context.push('/category/${cat.id}'),
-        child: Column(children: [
-          AspectRatio(
-            aspectRatio: 1,
-            child: Container(
-              decoration: BoxDecoration(borderRadius: K.r18, boxShadow: K.shadow(0.06)),
-              child: AssetPhoto(cat.image, radius: 18),
-            ),
-          ),
+    child: Column(children: [
+      Expanded(
+        child: Container(
+          width: double.infinity,
+          decoration: BoxDecoration(borderRadius: K.r18, boxShadow: K.shadow(0.06)),
+          child: AssetPhoto(cat.image, radius: 18),
+        ),
+      ),
           const SizedBox(height: 6),
           Text(cat.name(context.isNepali),
               maxLines: 1,
