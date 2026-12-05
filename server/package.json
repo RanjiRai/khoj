@@ -1,0 +1,21 @@
+{
+  "name": "khoj-api",
+  "version": "1.0.0",
+  "description": "Khoj API server: Flutter app -> this server -> PostgreSQL. Logins stay in Firebase Auth.",
+  "main": "src/index.js",
+  "private": true,
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "firebase-admin": "^13.0.0",
+    "pg": "^8.13.0"
+  }
+}

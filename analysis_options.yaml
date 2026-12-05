@@ -1,0 +1,8 @@
+# Default Flutter analysis without extra packages.
+analyzer:
+  exclude:
+    - tool/**
+    - build/**
+    - android/**
+    - ios/**
+    - web/**

@@ -1,0 +1,38 @@
+name: khoj
+description: "Khoj (खोज) — multi-industry material sourcing marketplace for Nepal. Buyer app, supplier portal and admin web. Data: PostgreSQL via the Khoj API server (server/); logins: Firebase Auth."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.6.0
+
+# Versions are left open on purpose: `flutter pub get` picks the newest
+# versions that work with your Flutter SDK. After the first successful run,
+# pubspec.lock records the exact versions.
+dependencies:
+  flutter:
+    sdk: flutter
+  firebase_core: any
+  firebase_auth: any
+  http: ^1.2.0
+  go_router: any
+  provider: any
+  shared_preferences: any
+  google_fonts: any
+  url_launcher: any
+  geolocator: any
+  geocoding: any
+  intl: any
+  image_picker: ^1.2.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/
+    - assets/images/categories/
+    - assets/images/materials/
+    - assets/images/suppliers/

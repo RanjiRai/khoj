@@ -1,0 +1,278 @@
+rules_version = '2';
+
+// Khoj — Firestore security rules
+// Roles live in users/{uid}.role : 'buyer' | 'supplier' | 'admin'
+// Supplier accounts also have users/{uid}.supplierId -> suppliers/{supplierId}
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+    function profilePath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+    function hasProfile() {
+      return signedIn() && exists(profilePath());
+    }
+    function me() {
+      return get(profilePath()).data;
+    }
+    function isAdmin() {
+      return hasProfile() && me().role == 'admin';
+    }
+    function isSupplier() {
+      return hasProfile() && me().role == 'supplier';
+    }
+    function mySupplierId() {
+      return me().get('supplierId', '');
+    }
+    function onlyChanges(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // ---------- users ----------
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+
+      // Anyone can create their own buyer or supplier profile — never an admin one.
+      // A self-registered supplier's supplierId must equal their own uid.
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role in ['buyer', 'supplier']
+        && request.resource.data.get('supplierId', uid) == uid;
+
+      // Users may edit their own profile but cannot change their role or supplier link.
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.get('supplierId', '') == resource.data.get('supplierId', ''));
+
+      // Admins, or buyers deleting their own account.
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid && resource.data.role == 'buyer');
+
+      // Profile photo — any signed-in user may see it; only the owner changes it.
+      match /media/{kind} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && request.auth.uid == uid && kind == 'photo'
+          && request.resource.data.keys().hasOnly(['bytes', 'updatedAt'])
+          && request.resource.data.bytes is bytes
+          && request.resource.data.bytes.size() < 400000;
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+
+      // Saved delivery addresses — only the owner.
+      match /addresses/{aid} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['label', 'name', 'phone', 'area', 'city', 'landmark', 'isDefault', 'updatedAt'])
+          && request.resource.data.area is string && request.resource.data.area.size() <= 120
+          && request.resource.data.landmark is string && request.resource.data.landmark.size() <= 200;
+      }
+
+      // Saved materials and suppliers — only the owner.
+      match /saved/{sid} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+
+      // In-app notifications. Anyone signed in may SEND one (stamped with their uid,
+      // small text, unread); only the owner may read, mark read or delete them.
+      match /notifications/{nid} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow update: if signedIn() && request.auth.uid == uid && onlyChanges(['read']);
+        allow create: if signedIn()
+          && request.resource.data.fromUid == request.auth.uid
+          && request.resource.data.read == false
+          && request.resource.data.keys().hasOnly(['type', 'title', 'body', 'link', 'read', 'fromUid', 'createdAt'])
+          && request.resource.data.title is string && request.resource.data.title.size() <= 120
+          && request.resource.data.body is string && request.resource.data.body.size() <= 400
+          && request.resource.data.link is string && request.resource.data.link.size() <= 200;
+      }
+    }
+
+    // ---------- suppliers (business profiles) ----------
+    match /suppliers/{sid} {
+      allow read: if signedIn();
+
+      // New suppliers always start as 'pending' (under verification).
+      allow create: if signedIn() && sid == request.auth.uid
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.verification == 'pending';
+
+      // Buyers may change ONLY the review totals, and only in the same batch as their own review.
+      allow update: if signedIn() && onlyChanges(['reviewCount', 'ratingSum']) && reviewTotalsOk();
+
+      function myReviewPath() {
+        return /databases/$(database)/documents/suppliers/$(sid)/reviews/$(request.auth.uid);
+      }
+      function reviewTotalsOk() {
+        let had = exists(myReviewPath());
+        let newRating = getAfter(myReviewPath()).data.rating;
+        let oldRating = had ? get(myReviewPath()).data.rating : 0;
+        return request.resource.data.reviewCount == resource.data.get('reviewCount', 0) + (had ? 0 : 1)
+          && request.resource.data.ratingSum == resource.data.get('ratingSum', 0) + newRating - oldRating;
+      }
+      // The buyer had an enquiry with this supplier that got a reply (or was closed).
+      function enquiryOk(eid) {
+        let e = get(/databases/$(database)/documents/enquiries/$(eid)).data;
+        return e.buyerUid == request.auth.uid && e.supplierId == sid && e.status in ['replied', 'closed'];
+      }
+
+      // Reviews: one per buyer (doc id = buyer uid). Admins can delete spam.
+      match /reviews/{uid} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['rating', 'text', 'buyerName', 'enquiryId', 'listingName', 'createdAt', 'updatedAt'])
+          && request.resource.data.rating is int
+          && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+          && request.resource.data.text is string && request.resource.data.text.size() <= 500
+          && enquiryOk(request.resource.data.enquiryId)
+          && getAfter(/databases/$(database)/documents/suppliers/$(sid)).data.get('reviewCount', 0)
+             == get(/databases/$(database)/documents/suppliers/$(sid)).data.get('reviewCount', 0) + (resource == null ? 1 : 0);
+        allow delete: if isAdmin();
+      }
+
+      // Owners edit their business details; only admins change verification.
+      allow update: if isAdmin() || (signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.verification == resource.data.verification);
+
+      allow delete: if isAdmin();
+
+      // Verification documents — PRIVATE: only the owner and Khoj admins.
+      // Written in the same batch as sign-up, so getAfter() sees the new business.
+      match /documents/{docId} {
+        function ownerBefore() {
+          return get(/databases/$(database)/documents/suppliers/$(sid)).data.ownerUid;
+        }
+        function ownerAfter() {
+          return getAfter(/databases/$(database)/documents/suppliers/$(sid)).data.ownerUid;
+        }
+        allow read: if isAdmin() || (signedIn() && ownerBefore() == request.auth.uid);
+        allow create, update: if docId in ['registration', 'panVat', 'other']
+          && request.resource.data.bytes is bytes
+          && request.resource.data.bytes.size() < 900000
+          && (isAdmin() || (signedIn() && ownerAfter() == request.auth.uid));
+        allow delete: if isAdmin();
+      }
+
+      // Logo and cover photo — every signed-in user can see them (shown to buyers).
+      match /media/{kind} {
+        allow read: if signedIn();
+        allow create, update: if kind in ['logo', 'cover']
+          && request.resource.data.keys().hasOnly(['bytes', 'updatedAt'])
+          && request.resource.data.bytes is bytes
+          && request.resource.data.bytes.size() < 700000
+          && (isAdmin() || (signedIn()
+              && get(/databases/$(database)/documents/suppliers/$(sid)).data.ownerUid == request.auth.uid));
+        allow delete: if isAdmin() || (signedIn()
+          && get(/databases/$(database)/documents/suppliers/$(sid)).data.ownerUid == request.auth.uid);
+      }
+
+      // Admin review history and internal notes — admins only.
+      match /review/{rid} {
+        allow read, write: if isAdmin();
+      }
+    }
+
+    // ---------- categories ----------
+    match /categories/{cid} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // ---------- listings (materials a supplier sells) ----------
+    match /listings/{lid} {
+      // Buyers see published, not-hidden listings. Suppliers see all of their own. Admins see all.
+      allow read: if signedIn() && (
+        (resource.data.published == true && resource.data.hidden == false)
+        || (isSupplier() && resource.data.supplierId == mySupplierId())
+        || isAdmin());
+
+      // Suppliers publish straight away (no pre-approval); they can never set 'hidden'.
+      allow create: if isSupplier()
+        && request.resource.data.supplierId == mySupplierId()
+        && request.resource.data.hidden == false;
+
+      allow update: if isAdmin() || (isSupplier()
+        && resource.data.supplierId == mySupplierId()
+        && request.resource.data.supplierId == resource.data.supplierId
+        && request.resource.data.hidden == resource.data.hidden);
+
+      allow delete: if isAdmin() || (isSupplier() && resource.data.supplierId == mySupplierId());
+
+      // Own photos (free plan: stored in Firestore, shrunk on the phone).
+      // Docs '0', '1', '2' — written in the same batch as the listing.
+      match /photos/{pid} {
+        function listingAfter() {
+          return getAfter(/databases/$(database)/documents/listings/$(lid)).data;
+        }
+        function listingBefore() {
+          return get(/databases/$(database)/documents/listings/$(lid)).data;
+        }
+        allow read: if signedIn();
+        allow create, update: if pid in ['0', '1', '2']
+          && request.resource.data.bytes is bytes
+          && request.resource.data.bytes.size() < 700000
+          && (isAdmin() || (isSupplier() && listingAfter().supplierId == mySupplierId()));
+        allow delete: if isAdmin() || (isSupplier() && listingBefore().supplierId == mySupplierId());
+      }
+    }
+
+    // ---------- enquiries ----------
+    match /enquiries/{eid} {
+      function isBuyerOf(data) {
+        return signedIn() && data.buyerUid == request.auth.uid;
+      }
+      function isSupplierOf(data) {
+        return isSupplier() && data.supplierId == mySupplierId();
+      }
+
+      allow read: if isBuyerOf(resource.data) || isSupplierOf(resource.data) || isAdmin();
+
+      allow create: if signedIn()
+        && request.resource.data.buyerUid == request.auth.uid
+        && request.resource.data.status == 'sent';
+
+      allow update: if isAdmin()
+        // buyer can only close their enquiry
+        || (isBuyerOf(resource.data) && onlyChanges(['status', 'updatedAt', 'accepted'])
+            && request.resource.data.status == 'closed')
+        // supplier can mark opened / replied and store the latest reply
+        || (isSupplierOf(resource.data)
+            && onlyChanges(['status', 'updatedAt', 'openedAt', 'repliedAt', 'lastReply', 'quotePrice', 'quoteDays', 'transportCost'])
+            && request.resource.data.status in ['opened', 'replied', 'closed']);
+
+      allow delete: if isAdmin();
+
+      // Conversation messages between the buyer and the supplier
+      match /messages/{mid} {
+        function parent() {
+          return get(/databases/$(database)/documents/enquiries/$(eid)).data;
+        }
+        allow read: if isBuyerOf(parent()) || isSupplierOf(parent()) || isAdmin();
+        allow create: if (isBuyerOf(parent()) || isSupplierOf(parent()))
+          && request.resource.data.senderUid == request.auth.uid;
+        allow update, delete: if isAdmin();
+      }
+    }
+  
+    // ---------- support messages (Contact support form) ----------
+    match /support/{mid} {
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'phone', 'role', 'topic', 'message', 'status', 'createdAt'])
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 5 && request.resource.data.message.size() <= 2000;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ---------- marketplace settings (admin Settings page) ----------
+    match /settings/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+
+}

@@ -1,0 +1,13 @@
+{
+  "name": "khoj-seed",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Adds Khoj sample data (users, suppliers, categories, listings, enquiries) to Firebase",
+  "main": "seed.js",
+  "scripts": {
+    "seed": "node seed.js"
+  },
+  "dependencies": {
+    "firebase-admin": "*"
+  }
+}

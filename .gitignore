@@ -1,0 +1,28 @@
+# Flutter / build output
+.dart_tool/
+build/
+.flutter-plugins*
+.packages
+*.iml
+.idea/
+.firebase/
+
+# Secrets — NEVER upload
+tool/seed/serviceAccountKey.json
+serviceAccountKey*.json
+.env
+server/.env
+*.jks
+*.keystore
+key.properties
+android/local.properties
+
+# Installed packages (recreated with npm install)
+node_modules/
+tool/seed/node_modules/
+server/node_modules/
+
+# Other
+*.log
+.DS_Store
+ios/Pods/

@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "91973727655",
+    "project_id": "khoj-nepal",
+    "storage_bucket": "khoj-nepal.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:91973727655:android:0a8e863f3c26eb8fcf7282",
+        "android_client_info": {
+          "package_name": "com.khojnepal.khoj"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "91973727655-v4lsqrq12j81v4ufq2k830v6qo8p6ko6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.khojnepal.khoj",
+            "certificate_hash": "032ab1a87e536985bc36d41964267d2467769304"
+          }
+        },
+        {
+          "client_id": "91973727655-vqkrcubrpf7r2sgo4pffab63vhea13fh.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDxP-HMiVDjG5H-129P0niC-O6HUnlQQtY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "91973727655-vqkrcubrpf7r2sgo4pffab63vhea13fh.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "91973727655-3nqred6krikahrrenf12pf0bbp945cr1.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.khojnepal.khoj"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
