@@ -21,6 +21,39 @@ npm start
 Open http://localhost:8080/health. You should see `{"ok":true,"database":"connected"}`.
 Keep that window open while you use the app. Press Ctrl + C to stop the server.
 
+## Run the app on a real Android phone (USB)
+
+1. On the phone: **Settings → About phone → tap Build number 7 times**, then
+   **Developer options → USB debugging ON**. Connect the USB cable and allow the computer.
+2. Start this server (`npm start`), then in PowerShell:
+
+```
+cd C:\Users\<you>\AppData\Local\Android\Sdk\platform-tools
+.\adb devices                       (the phone should show as "device")
+.\adb reverse tcp:8080 tcp:8080     (phone's localhost:8080 → this laptop)
+```
+
+3. From the project folder:
+
+```
+flutter run -d <phone-id> --dart-define=API_URL=http://localhost:8080
+```
+
+`adb reverse` must be run again each time the cable is reconnected. If the emulator is
+also open, add `-s <phone-id>` to the adb command. The Android emulator does not need
+this step: it reaches the laptop at `http://10.0.2.2:8080`.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `npm start` says "Could not connect to PostgreSQL" | PostgreSQL is not running, or `PGPASSWORD`/`PGDATABASE` in `.env` is wrong |
+| `password authentication failed` | Fix `PGPASSWORD` in `.env`, then restart with `npm start` |
+| `database "khoj" does not exist` | Create it in pgAdmin, then run `khoj_database.sql` |
+| `EADDRINUSE :8080` | The server is already running in another window; close it or change `PORT` |
+| App says "Can't reach the server" on the phone | Run `adb reverse tcp:8080 tcp:8080` again and check `/health` in the laptop browser |
+| `401` on every request | The Firebase project in `.env` (`FIREBASE_PROJECT_ID`) must match the app's project |
+
 ## Files
 
 | File | What it does |
