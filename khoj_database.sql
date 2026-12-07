@@ -383,6 +383,28 @@ INSERT INTO enquiries (id, buyer_uid, buyer_name, buyer_phone, buyer_email, shar
    'Is 16mm available for pickup tomorrow?', 'sent', NULL, NULL,
    now() - interval '2 hours', NULL, NULL, now() - interval '2 hours');
 
+-- ---------------------------------------------------------------- descriptions
+-- Shown in pgAdmin (Properties → Comment) and by \d+ in psql.
+COMMENT ON TABLE users              IS 'Every account (buyer, supplier, admin). uid is the Firebase Authentication uid; role decides what the API allows.';
+COMMENT ON TABLE user_photos        IS 'Profile photo for a user, stored as bytes (max 400 KB). Deleted with the user.';
+COMMENT ON TABLE categories         IS 'The 8 industries shown on the Home screen, with English and Nepali names.';
+COMMENT ON TABLE suppliers          IS 'Supplier businesses. verification is pending, verified or suspended; only admins change it.';
+COMMENT ON TABLE supplier_media     IS 'Logo and cover photo of a supplier.';
+COMMENT ON TABLE supplier_documents IS 'Registration documents (PAN/VAT) a supplier uploads for verification. Visible only to the owner and admins.';
+COMMENT ON TABLE supplier_admin_log IS 'History of admin actions on a supplier (verify, suspend, notes).';
+COMMENT ON TABLE listings           IS 'Materials a supplier sells. Listings with the same material_key are compared side by side.';
+COMMENT ON TABLE listing_photos     IS 'Up to several photos per listing, stored as bytes.';
+COMMENT ON TABLE enquiries          IS 'Buyer request for a listing. Status moves sent -> opened -> replied -> closed.';
+COMMENT ON TABLE enquiry_messages   IS 'Chat messages between buyer and supplier inside one enquiry.';
+COMMENT ON TABLE reviews            IS 'One review per buyer per supplier (composite primary key), rating 1-5.';
+COMMENT ON VIEW  supplier_ratings   IS 'Average rating and review count per supplier, calculated live from reviews.';
+COMMENT ON VIEW  category_counts    IS 'Number of live listings per category, used on the Home and Categories screens.';
+COMMENT ON TABLE addresses          IS 'Delivery addresses of a buyer. A partial unique index allows only one default address per user.';
+COMMENT ON TABLE saved_items        IS 'Listings and suppliers a buyer has saved (the heart button).';
+COMMENT ON TABLE notifications      IS 'In-app notifications, created only by the server when events happen.';
+COMMENT ON TABLE support_messages   IS 'Help messages sent from the app to the admin support inbox.';
+COMMENT ON TABLE app_settings       IS 'Single row of app-wide settings that admins can change.';
+
 COMMIT;
 
 -- Quick check — you should see the counts below:
