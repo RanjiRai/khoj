@@ -1,95 +1,205 @@
-# Khoj API server
+# Khoj API Server
 
+## Architecture
+
+```text
+Flutter App ──(Firebase Authentication Token)──▶ Node.js API Server ──▶ PostgreSQL (database: khoj)
 ```
-Flutter app ──(Firebase login token)──▶ this server ──▶ PostgreSQL (database "khoj")
-```
 
-Logins stay in Firebase Authentication. This server checks each request's Firebase
-token, then reads and writes PostgreSQL. The old `firestore.rules` permissions now
-live in the route files.
+User authentication is handled by Firebase Authentication. This server verifies Firebase ID tokens for incoming requests and then reads and writes data in PostgreSQL.
 
-## Run it (Windows, Command Prompt)
+The permissions previously handled by `firestore.rules` are now implemented in the API route files.
 
-```
+## Run the Server (Windows)
+
+Open Command Prompt or PowerShell and execute:
+
+```powershell
 cd C:\Projects\khoj\server
 npm install
 copy .env.example .env
-notepad .env          (put your PostgreSQL password after PGPASSWORD=, save)
+notepad .env
+```
+
+Add your PostgreSQL password after `PGPASSWORD=` in the `.env` file and save it.
+
+Start the server:
+
+```powershell
 npm start
 ```
 
-Open http://localhost:8080/health. You should see `{"ok":true,"database":"connected"}`.
-Keep that window open while you use the app. Press Ctrl + C to stop the server.
+Open the following URL in your browser:
 
-## Run the app on a real Android phone (USB)
+http://localhost:8080/health
 
-1. On the phone: **Settings → About phone → tap Build number 7 times**, then
-   **Developer options → USB debugging ON**. Connect the USB cable and allow the computer.
-2. Start this server (`npm start`), then in PowerShell:
+Expected response:
 
+```json
+{"ok":true,"database":"connected"}
 ```
+
+Keep the terminal window open while using the app. Press `Ctrl + C` to stop the server.
+
+## Run the App on a Real Android Phone (USB)
+
+### 1. Enable USB Debugging
+
+1. Open **Settings → About Phone**.
+2. Tap **Build Number** seven times to enable Developer Options.
+3. Open **Developer Options** and enable **USB Debugging**.
+4. Connect your phone to the computer using a USB cable.
+5. Allow the USB debugging permission when prompted.
+
+### 2. Connect the Phone to the Local Server
+
+Start the Node.js server using `npm start`.
+
+Open PowerShell and run:
+
+```powershell
 cd C:\Users\<you>\AppData\Local\Android\Sdk\platform-tools
-.\adb devices                       (the phone should show as "device")
-.\adb reverse tcp:8080 tcp:8080     (phone's localhost:8080 → this laptop)
+
+.\adb devices
+.\adb reverse tcp:8080 tcp:8080
 ```
 
-3. From the project folder:
+Confirm that your phone appears as `device` in the connected devices list.
 
-```
+### 3. Run the Flutter App
+
+From the Flutter project directory, execute:
+
+```powershell
 flutter run -d <phone-id> --dart-define=API_URL=http://localhost:8080
 ```
 
-`adb reverse` must be run again each time the cable is reconnected. If the emulator is
-also open, add `-s <phone-id>` to the adb command. The Android emulator does not need
-this step: it reaches the laptop at `http://10.0.2.2:8080`.
+**Important:**
+- Run `adb reverse tcp:8080 tcp:8080` again whenever the USB cable is disconnected and reconnected.
+- If an Android emulator is also running, use `-s <phone-id>` with the relevant ADB command.
+- The Android emulator does not require USB reverse forwarding. It can access the laptop's server through `http://10.0.2.2:8080`.
 
 ## Troubleshooting
 
-| Problem | Fix |
+| Problem | Solution |
 |---|---|
-| `npm start` says "Could not connect to PostgreSQL" | PostgreSQL is not running, or `PGPASSWORD`/`PGDATABASE` in `.env` is wrong |
-| `password authentication failed` | Fix `PGPASSWORD` in `.env`, then restart with `npm start` |
-| `database "khoj" does not exist` | Create it in pgAdmin, then run `khoj_database.sql` |
-| `EADDRINUSE :8080` | The server is already running in another window; close it or change `PORT` |
-| App says "Can't reach the server" on the phone | Run `adb reverse tcp:8080 tcp:8080` again and check `/health` in the laptop browser |
-| `401` on every request | The Firebase project in `.env` (`FIREBASE_PROJECT_ID`) must match the app's project |
+| `npm start` says "Could not connect to PostgreSQL" | Check whether PostgreSQL is running and verify `PGPASSWORD` and `PGDATABASE` in `.env`. |
+| `password authentication failed` | Correct `PGPASSWORD` in `.env` and restart the server. |
+| `database "khoj" does not exist` | Create the database in pgAdmin and execute `khoj_database.sql`. |
+| `EADDRINUSE :8080` | Another process is already using port 8080. Stop the existing server or change `PORT`. |
+| App says "Can't reach the server" on the phone | Run `adb reverse tcp:8080 tcp:8080` again and verify the `/health` endpoint. |
+| `401` on every request | Ensure `FIREBASE_PROJECT_ID` in `.env` matches the Firebase project used by the Flutter app. |
 
-## Files
+## Project Structure
 
-| File | What it does |
+| File | Description |
 |---|---|
-| `src/index.js` | starts the server, error messages |
-| `src/auth.js` | checks the Firebase token, loads the user's profile, links test accounts |
-| `src/shape.js` | turns database rows into the JSON the app reads |
-| `src/routes/account.js` | profile, photo, addresses, saved, notifications, support |
-| `src/routes/catalog.js` | categories, listings, search, suppliers, reviews, photos |
-| `src/routes/enquiries.js` | enquiries, quotes, accept, conversation |
-| `src/routes/supplier.js` | supplier portal: business, listings, logo/cover, documents |
-| `src/routes/admin.js` | admin portal: dashboard, verification, moderation, categories, users, reports, settings |
+| `src/index.js` | Starts the server and handles error responses. |
+| `src/auth.js` | Verifies Firebase tokens, loads user profiles, and links test accounts. |
+| `src/shape.js` | Converts database rows into the JSON structures expected by the app. |
+| `src/routes/account.js` | Handles profiles, photos, addresses, saved items, notifications, and support. |
+| `src/routes/catalog.js` | Handles categories, listings, search, suppliers, reviews, and photos. |
+| `src/routes/enquiries.js` | Handles enquiries, quotations, acceptance, and conversations. |
+| `src/routes/supplier.js` | Handles supplier business profiles, listings, logos, cover photos, and documents. |
+| `src/routes/admin.js` | Handles the admin dashboard, verification, moderation, categories, users, reports, and settings. |
 
-## API routes (all start with /api and need `Authorization: Bearer <Firebase ID token>`, except /api/settings)
+## API Routes
 
-**Account:** `GET /me` · `POST /me/buyer` · `POST /me/supplier` · `PATCH /me` · `DELETE /me` ·
-`PUT /me/photo` · `GET /users/:uid/photo` · `GET|POST /me/addresses` · `PUT|DELETE /me/addresses/:id` ·
-`GET /me/saved?type=` · `PUT|DELETE /me/saved/:type/:refId` · `GET /me/notifications` ·
-`GET /me/notifications/unread` · `POST /me/notifications/read-all` · `POST /me/notifications/:id/read` ·
-`DELETE /me/notifications/:id` · `POST /support` · `GET /settings`
+All API routes use the `/api` prefix and require an `Authorization: Bearer <Firebase ID token>` header, except for `GET /api/settings`.
 
-**Browse:** `GET /categories` · `GET /categories/:id` · `GET /listings?category=&material=&supplier=&limit=` ·
-`GET /listings/search?q=` · `GET /listings/:id` · `GET /listings/:id/photos/:slot` · `GET /suppliers` ·
-`GET /suppliers/:id` · `GET /suppliers/:id/media/:kind` · `GET /suppliers/:id/documents` ·
-`GET /suppliers/:id/reviews` · `GET|PUT /suppliers/:id/reviews/mine` · `DELETE /suppliers/:id/reviews/:buyerUid` (admin)
+### Account
 
-**Enquiries:** `POST /enquiries` · `GET /me/enquiries` · `GET /my/supplier/enquiries` · `GET /enquiries/:id` ·
-`POST /enquiries/:id/open|reply|close|accept` · `GET|POST /enquiries/:id/messages`
+| Method | Endpoint |
+|---|---|
+| GET | `/me` |
+| POST | `/me/buyer` |
+| POST | `/me/supplier` |
+| PATCH | `/me` |
+| DELETE | `/me` |
+| PUT | `/me/photo` |
+| GET | `/users/:uid/photo` |
+| GET, POST | `/me/addresses` |
+| PUT, DELETE | `/me/addresses/:id` |
+| GET | `/me/saved?type=` |
+| PUT, DELETE | `/me/saved/:type/:refId` |
+| GET | `/me/notifications` |
+| GET | `/me/notifications/unread` |
+| POST | `/me/notifications/read-all` |
+| POST | `/me/notifications/:id/read` |
+| DELETE | `/me/notifications/:id` |
+| POST | `/support` |
+| GET | `/settings` |
 
-**Supplier portal:** `GET|PATCH /my/supplier` · `PUT /my/supplier/media/:kind` · `PUT /my/supplier/documents` ·
-`GET|POST /my/listings` · `PUT|PATCH|DELETE /my/listings/:id`
+### Browse and Catalogue
 
-**Admin:** `GET /admin/counts` · `GET /admin/suppliers` · `POST /admin/suppliers/:id/verification` ·
-`GET /admin/suppliers/:id/log` · `POST /admin/suppliers/:id/notes` · `GET /admin/listings?supplier=` ·
-`POST /admin/listings/:id/hide|restore` · `GET|POST /admin/categories` · `PUT|DELETE /admin/categories/:id` ·
-`GET /admin/users` · `GET /admin/users/:uid/enquiry-count` · `GET /admin/enquiries?limit=&since=` ·
-`DELETE /admin/enquiries/:id` · `GET /admin/support` · `PATCH /admin/support/:id` · `PATCH /admin/settings`
+| Method | Endpoint |
+|---|---|
+| GET | `/categories` |
+| GET | `/categories/:id` |
+| GET | `/listings?category=&material=&supplier=&limit=` |
+| GET | `/listings/search?q=` |
+| GET | `/listings/:id` |
+| GET | `/listings/:id/photos/:slot` |
+| GET | `/suppliers` |
+| GET | `/suppliers/:id` |
+| GET | `/suppliers/:id/media/:kind` |
+| GET | `/suppliers/:id/documents` |
+| GET | `/suppliers/:id/reviews` |
+| GET, PUT | `/suppliers/:id/reviews/mine` |
+| DELETE | `/suppliers/:id/reviews/:buyerUid` (Admin) |
 
-Photos are sent as base64 inside JSON (`{"bytes": "..."}`) and come back as normal image files.
+### Enquiries and Chat
+
+| Method | Endpoint |
+|---|---|
+| POST | `/enquiries` |
+| GET | `/me/enquiries` |
+| GET | `/my/supplier/enquiries` |
+| GET | `/enquiries/:id` |
+| POST | `/enquiries/:id/open` |
+| POST | `/enquiries/:id/reply` |
+| POST | `/enquiries/:id/close` |
+| POST | `/enquiries/:id/accept` |
+| GET, POST | `/enquiries/:id/messages` |
+
+### Supplier Portal
+
+| Method | Endpoint |
+|---|---|
+| GET, PATCH | `/my/supplier` |
+| PUT | `/my/supplier/media/:kind` |
+| PUT | `/my/supplier/documents` |
+| GET, POST | `/my/listings` |
+| PUT, PATCH, DELETE | `/my/listings/:id` |
+
+### Admin
+
+| Method | Endpoint |
+|---|---|
+| GET | `/admin/counts` |
+| GET | `/admin/suppliers` |
+| POST | `/admin/suppliers/:id/verification` |
+| GET | `/admin/suppliers/:id/log` |
+| POST | `/admin/suppliers/:id/notes` |
+| GET | `/admin/listings?supplier=` |
+| POST | `/admin/listings/:id/hide` |
+| POST | `/admin/listings/:id/restore` |
+| GET, POST | `/admin/categories` |
+| PUT, DELETE | `/admin/categories/:id` |
+| GET | `/admin/users` |
+| GET | `/admin/users/:uid/enquiry-count` |
+| GET | `/admin/enquiries?limit=&since=` |
+| DELETE | `/admin/enquiries/:id` |
+| GET | `/admin/support` |
+| PATCH | `/admin/support/:id` |
+| PATCH | `/admin/settings` |
+
+## Photo Handling
+
+Photos are uploaded as Base64-encoded data inside JSON request bodies:
+
+```json
+{"bytes": "..."}
+```
+
+The server returns photos as standard image files.
